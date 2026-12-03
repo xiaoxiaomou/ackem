@@ -43,11 +43,22 @@ export function resolvePythonLaunchSpec(): PythonLaunchSpec {
   return { command: 'python', argsPrefix: [] }
 }
 
-/** Bundled first, then system Python. */
+/** Bundled first, then a local dev venv, then system Python. */
 export function resolveVoicePythonLaunchSpec(): PythonLaunchSpec {
   const bundled = getBundledPythonExe()
   if (bundled) {
     const spec = { command: bundled, argsPrefix: [] }
+    if (probePythonSpec(spec)) return spec
+  }
+  // Dev installs keep their dependencies in voice-service/.venv so the system
+  // Python (which usually lacks edge-tts / faster-whisper) is never picked.
+  const venvCandidates =
+    process.platform === 'win32'
+      ? [join(getVoiceServiceRoot(), '.venv', 'Scripts', 'python.exe')]
+      : [join(getVoiceServiceRoot(), '.venv', 'bin', 'python3')]
+  for (const exe of venvCandidates) {
+    if (!existsSync(exe)) continue
+    const spec = { command: exe, argsPrefix: [] }
     if (probePythonSpec(spec)) return spec
   }
   return resolvePythonLaunchSpec()
