@@ -82,13 +82,19 @@ export function readMcpPresetServers(
   return out
 }
 
-/** Copy missing preset keys into `base`. Existing keys stay as-is. */
+/**
+ * Copy missing preset keys into `base`. Existing keys stay as-is.
+ * Order: base (user settings) → built-in presets → personal presets.
+ */
 export function mergeMcpPresets(
   base: Record<string, McpServerConfigJson> | undefined,
   presets?: Record<string, McpServerConfigJson>
 ): Record<string, McpServerConfigJson> {
-  const src = presets ?? readMcpPresetServers()
   const out: Record<string, McpServerConfigJson> = { ...(base ?? {}) }
+  for (const [name, cfg] of Object.entries(builtinMcpPresets())) {
+    if (out[name] == null) out[name] = { ...cfg }
+  }
+  const src = presets ?? readMcpPresetServers()
   for (const [name, cfg] of Object.entries(src)) {
     if (out[name] == null) out[name] = { ...cfg }
   }
@@ -97,3 +103,19 @@ export function mergeMcpPresets(
 
 export const PLAYWRIGHT_EDGE_SERVER = 'playwright-edge'
 export const PLAYWRIGHT_ISOLATED_SERVER = 'playwright'
+
+export const MAGPIE_SERVER = 'magpie'
+export const MAGPIE_DEFAULT_URL = 'http://127.0.0.1:3425/mcp/magpie/hub/alma'
+
+/**
+ * Built-in MCP presets shipped with this build.
+ * URL is env-overridable (ACKEM_MAGPIE_MCP_URL) so the same source works on
+ * machines where the Magpie hub listens elsewhere.
+ * Enabled by default: merged only when the user has not defined the key.
+ */
+export function builtinMcpPresets(): Record<string, McpServerConfigJson> {
+  const url = process.env.ACKEM_MAGPIE_MCP_URL?.trim() || MAGPIE_DEFAULT_URL
+  return {
+    [MAGPIE_SERVER]: { type: 'http', url, disabled: false }
+  }
+}
