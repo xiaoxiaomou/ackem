@@ -51,6 +51,7 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [effortOpen, setEffortOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const rootRef = useRef<HTMLDivElement>(null)
   const seatRef = useRef<HTMLDivElement>(null)
   const effortRef = useRef<HTMLDivElement>(null)
@@ -63,6 +64,27 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
   const isMax = effective === 'max'
   const effortIndex = Math.max(0, supported.indexOf(effective as EffortLevel))
   const progress = supported.length > 1 ? (effortIndex / (supported.length - 1)) * 100 : 0
+
+  const providerLabel = (profile: ModelProfile): string => {
+    try {
+      const url = new URL(profile.baseUrl)
+      if ((url.hostname === '127.0.0.1' || url.hostname === 'localhost') && url.port === '3425') return 'Magpie'
+      return url.hostname
+    } catch {
+      return '自定义'
+    }
+  }
+  const keyword = query.trim().toLowerCase()
+  const visibleModels = keyword
+    ? chatModels.filter((model) => `${model.label} ${model.model}`.toLowerCase().includes(keyword))
+    : chatModels
+  const modelGroups: { provider: string; models: ModelProfile[] }[] = []
+  for (const model of visibleModels) {
+    const provider = providerLabel(model)
+    const group = modelGroups.find((item) => item.provider === provider)
+    if (group) group.models.push(model)
+    else modelGroups.push({ provider, models: [model] })
+  }
 
   useEffect(() => {
     if (!menuOpen && !effortOpen) return
@@ -119,6 +141,7 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
           disabled={disabled}
           onClick={(event) => {
             event.stopPropagation()
+            if (!menuOpen) setQuery('')
             setMenuOpen((open) => !open)
             setEffortOpen(false)
           }}
@@ -133,23 +156,39 @@ export function ModelThinkingControl(props: ModelThinkingControlProps): JSX.Elem
               <span className="mc-menu-title">选择模型</span>
               <span className="mc-menu-id">{active.model}</span>
             </div>
+            <input
+              className="mc-menu-search"
+              type="search"
+              value={query}
+              placeholder="搜索模型…"
+              autoFocus
+              aria-label="搜索模型"
+              onChange={(event) => setQuery(event.target.value)}
+              onClick={(event) => event.stopPropagation()}
+            />
             <div className="mc-menu-list">
-              {chatModels.map((model) => (
-                <button
-                  type="button"
-                  key={model.id}
-                  className="mc-menu-item"
-                  aria-pressed={model.id === active.id}
-                  onClick={() => {
-                    onModelChange(model.id)
-                    setMenuOpen(false)
-                    setEffortOpen(false)
-                  }}
-                >
-                  <span className="mc-check">{model.id === active.id ? '✓' : ''}</span>
-                  <span className="mc-item-label">{model.label}</span>
-                  <span className="mc-item-meta">{model.model}</span>
-                </button>
+              {modelGroups.length === 0 && <div className="mc-menu-empty">没有匹配的模型</div>}
+              {modelGroups.map((group) => (
+                <div className="mc-menu-group" key={group.provider}>
+                  <div className="mc-menu-group-title">{group.provider}</div>
+                  {group.models.map((model) => (
+                    <button
+                      type="button"
+                      key={model.id}
+                      className="mc-menu-item"
+                      aria-pressed={model.id === active.id}
+                      onClick={() => {
+                        onModelChange(model.id)
+                        setMenuOpen(false)
+                        setEffortOpen(false)
+                      }}
+                    >
+                      <span className="mc-check">{model.id === active.id ? '✓' : ''}</span>
+                      <span className="mc-item-label">{model.label}</span>
+                      <span className="mc-item-meta">{model.model}</span>
+                    </button>
+                  ))}
+                </div>
               ))}
             </div>
           </div>
