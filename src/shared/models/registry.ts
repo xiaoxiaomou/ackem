@@ -15,10 +15,14 @@ import {
   type ReasoningStyle,
 } from '../reasoning'
 
-/** 文本模型上限。 */
-export const MAX_CHAT_MODELS = 5
+/**
+ * 文本模型上限。
+ * 手动注册的场景 5 个够用，但把本地网关（如 Magpie）的上百个模型
+ * 一次性同步进注册表时会被砍掉，所以放宽到能容纳整份目录。
+ */
+export const MAX_CHAT_MODELS = 500
 /** 图片模型上限。 */
-export const MAX_IMAGE_MODELS = 3
+export const MAX_IMAGE_MODELS = 50
 /** 总槽位上限。 */
 export const MAX_MODELS = MAX_CHAT_MODELS + MAX_IMAGE_MODELS
 
