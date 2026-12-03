@@ -1090,6 +1090,7 @@ export type AckemApi = {
     setInputChannel: (channel: string) => Promise<{ ok: boolean }>
     applySettings: (patch: Record<string, unknown>) => Promise<{ ok: boolean }>
     restartService: () => Promise<{ ok: boolean }>
+    previewVoice: (payload: { text?: string; voice?: string }) => Promise<{ ok: boolean; error?: string }>
     setPttActive: (active: boolean) => Promise<{ ok: boolean }>
     freshUtterance: () => Promise<{ ok: boolean }>
     checkEnvironment: () => Promise<VoiceEnvReport>

@@ -25,6 +25,7 @@ import {
   type VoiceRuntimeConfig
 } from './voiceRuntimeConfig'
 import type { AsrPartial, InputChannel, VoiceHealthStatus, VoiceMode, VoicePipelineState } from './types'
+import { voiceService } from './pythonService'
 
 const SPEECH_ENERGY_THRESHOLD = 0.012
 const CHUNK_MS = 200
@@ -114,6 +115,24 @@ export class VoiceManager {
     ipcMain.handle('voice:restart-service', async () => {
       const ok = await this.restartSherpa().catch(() => false)
       return { ok }
+    })
+
+    /** Preview a voice: synthesize a short sample and push it to the renderer. */
+    ipcMain.handle('voice:preview', async (_event, payload: { text?: string; voice?: string }) => {
+      const voice = payload?.voice || this.config.ttsVoice
+      const text = payload?.text?.trim() || '你好呀，这就是我现在的音色，听起来怎么样？'
+      try {
+        if (voiceService.currentState !== 'ready') {
+          const started = await voiceService.start()
+          if (!started) return { ok: false, error: voiceService.lastError || '语音服务未就绪' }
+        }
+        const audio = await voiceService.synthesize(text, '', voice, 20_000)
+        if (!audio || audio.byteLength === 0) return { ok: false, error: '合成失败（音色不可用或网络不通）' }
+        this.broadcastTtsAudio(audio)
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) }
+      }
     })
 
     ipcMain.handle('voice:fresh-utterance', () => {
@@ -259,10 +278,47 @@ export class VoiceManager {
     void emotionLabel
     const controller = new AbortController()
     this.currentTtsController = controller
+
+    // Prefer the neural voice from voice-service (edge-tts / piper); the
+    // browser fallback uses whatever single SAPI voice Windows happens to have.
+    const audio = await this.synthesizeNeural(spoken)
+    if (controller.signal.aborted) return
+    if (audio) {
+      this.broadcastTtsAudio(audio)
+      this.setState(this.mode === 'off' ? 'idle' : 'listening')
+      this.broadcastThinking(false)
+      this.currentTtsController = null
+      return
+    }
+
+    const windows = BrowserWindow.getAllWindows().length
+    console.log('[voice] speak → renderer', { chars: spoken.length, windows })
     this.broadcastBrowserTts(spoken)
     this.broadcastThinking(false)
     this.currentTtsController = null
     this.setState(this.mode === 'off' ? 'idle' : 'listening')
+  }
+
+  /** Synthesize via voice-service; returns null when unavailable. */
+  private async synthesizeNeural(text: string): Promise<ArrayBuffer | null> {
+    try {
+      if (voiceService.currentState !== 'ready') {
+        const started = await voiceService.start()
+        if (!started) return null
+      }
+      const audio = await voiceService.synthesize(text, '', this.config.ttsVoice)
+      if (!audio || audio.byteLength === 0) return null
+      return audio
+    } catch (e) {
+      console.warn('[voice] neural TTS unavailable:', e)
+      return null
+    }
+  }
+
+  private broadcastTtsAudio(audio: ArrayBuffer): void {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.webContents.send('voice:tts-audio', audio)
+    }
   }
 
   private broadcastBrowserTts(text: string): void {
@@ -453,6 +509,12 @@ export async function speakAssistantReplyIfVoiceActive(args: {
   personalityPresetId?: string
 }): Promise<void> {
   const cfg = voiceManager.runtimeConfig
+  console.log('[voice] tts trigger', {
+    broadcast: TTS_BROADCAST_ENABLED,
+    enabled: cfg.enabled,
+    ttsEnabled: cfg.ttsEnabled,
+    chars: args.assistantText.length
+  })
   if (!TTS_BROADCAST_ENABLED || !cfg.ttsEnabled) return
   if (args.personalityPresetId) {
     voiceManager.applySettings({ personalityPresetId: args.personalityPresetId })

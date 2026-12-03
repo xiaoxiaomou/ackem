@@ -16,6 +16,9 @@ export type VoiceSettingsState = {
 
 export const VOICE_SETTINGS_STORAGE_KEY = 'ackem-voice-settings'
 
+/** 一次性迁移标记：把旧版本写死的 ttsEnabled=false 升成新默认。 */
+const TTS_DEFAULT_ON_MARKER = 'ackem-voice-tts-default-on-v2'
+
 /** Reserved for future release — mirrors voiceRuntimeConfig.GPT_SOVITS_VOICE_ENABLED */
 export const GPT_SOVITS_VOICE_ENABLED = false
 
@@ -49,6 +52,14 @@ export function loadVoiceSettings(): VoiceSettingsState {
       }
       if (!TTS_BROADCAST_ENABLED) {
         parsed.ttsEnabled = false
+      }
+      // 旧版本把 ttsEnabled 默认成 false 并写进了 localStorage；用户从未手动
+      // 关过的情况下（旧值 false 且没有迁移标记），按新默认打开一次。
+      const marker = localStorage.getItem(TTS_DEFAULT_ON_MARKER)
+      if (!marker) {
+        parsed.ttsEnabled = TTS_BROADCAST_ENABLED
+        localStorage.setItem(TTS_DEFAULT_ON_MARKER, '1')
+        saveVoiceSettings(parsed)
       }
       return parsed
     }

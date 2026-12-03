@@ -229,6 +229,10 @@ export function useVoicePipeline(opts: { surface: VoiceSurface; active?: boolean
   const speakBrowserTts = useCallback(
     async (text: string) => {
       if (typeof window === 'undefined' || !window.speechSynthesis || !text.trim()) {
+        console.warn('[voice] browser TTS unavailable', {
+          hasSynth: typeof window !== 'undefined' && Boolean(window.speechSynthesis),
+          chars: text.trim().length
+        })
         setState(micActive ? 'listening' : 'idle')
         return
       }
@@ -242,6 +246,12 @@ export function useVoicePipeline(opts: { surface: VoiceSurface; active?: boolean
       const zhVoice =
         voices.find((v) => v.lang.startsWith('zh-CN')) ??
         voices.find((v) => v.lang.startsWith('zh'))
+      console.log('[voice] speakBrowserTts', {
+        chars: text.length,
+        volume: utterance.volume,
+        voices: voices.length,
+        zhVoice: zhVoice?.name ?? null
+      })
       if (zhVoice) utterance.voice = zhVoice
       await new Promise<void>((resolve) => {
         utterance.onend = () => resolve()

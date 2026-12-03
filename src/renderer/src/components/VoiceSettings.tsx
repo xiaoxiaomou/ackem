@@ -54,6 +54,8 @@ export function VoiceSettings(): JSX.Element {
   const [installing, setInstalling] = useState(false)
   const [installLog, setInstallLog] = useState<string[]>([])
   const [installError, setInstallError] = useState<string | null>(null)
+  const [previewing, setPreviewing] = useState(false)
+  const [previewError, setPreviewError] = useState<string | null>(null)
   const logContainerRef = useRef<HTMLDivElement>(null)
 
   const scrollInstallLog = useCallback(() => {
@@ -337,18 +339,38 @@ export function VoiceSettings(): JSX.Element {
 
             {(settings.ttsEngine === 'auto' || settings.ttsEngine === 'edge-tts') && (
               <SettingsField label="在线音色">
-                <select
-                  value={settings.ttsVoice}
-                  onChange={(e) =>
-                    update({ ttsVoice: e.target.value as VoiceSettingsState['ttsVoice'] })
-                  }
-                  className="field-input w-full"
-                >
-                  <option value="xiaoxiao">晓晓（女声，推荐）</option>
-                  <option value="xiaoyi">晓伊（女声）</option>
-                  <option value="yunxi">云希（男声）</option>
-                  <option value="yunjian">云健（男声）</option>
-                </select>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={settings.ttsVoice}
+                    onChange={(e) =>
+                      update({ ttsVoice: e.target.value as VoiceSettingsState['ttsVoice'] })
+                    }
+                    className="field-input flex-1"
+                  >
+                    <option value="xiaoxiao">晓晓（女声，推荐）</option>
+                    <option value="xiaoyi">晓伊（女声）</option>
+                    <option value="yunxi">云希（男声）</option>
+                    <option value="yunjian">云健（男声）</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-secondary shrink-0"
+                    disabled={previewing}
+                    onClick={() => {
+                      setPreviewing(true)
+                      void window.ackem.voice
+                        ?.previewVoice?.({ voice: settings.ttsVoice })
+                        .then((r) => {
+                          if (!r?.ok) setPreviewError(r?.error ?? '试听失败')
+                          else setPreviewError(null)
+                        })
+                        .finally(() => setPreviewing(false))
+                    }}
+                  >
+                    {previewing ? '合成中…' : '试听'}
+                  </button>
+                </div>
+                {previewError ? <p className="mt-1 text-xs text-red-400">{previewError}</p> : null}
               </SettingsField>
             )}
 

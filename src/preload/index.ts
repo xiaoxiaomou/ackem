@@ -913,6 +913,8 @@ contextBridge.exposeInMainWorld('ackem', {
     applySettings: (patch: Record<string, unknown>) =>
       ipcRenderer.invoke('voice:apply-settings', patch),
     restartService: () => ipcRenderer.invoke('voice:restart-service'),
+    previewVoice: (payload: { text?: string; voice?: string }) =>
+      ipcRenderer.invoke('voice:preview', payload),
     setPttActive: (active: boolean) => ipcRenderer.invoke('voice:ptt-active', active),
     freshUtterance: () => ipcRenderer.invoke('voice:fresh-utterance'),
     checkEnvironment: () => ipcRenderer.invoke('voice:check-environment'),
