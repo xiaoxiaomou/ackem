@@ -1,7 +1,7 @@
 import { execFile, execFileSync, spawn, type SpawnOptions } from 'child_process'
 import { existsSync } from 'fs'
 import { join } from 'path'
-import { getBundledPythonExe, getVoiceServiceScriptPath } from './voicePaths'
+import { getBundledPythonExe, getVoiceServiceRoot, getVoiceServiceScriptPath } from './voicePaths'
 
 export type PythonLaunchSpec = {
   command: string

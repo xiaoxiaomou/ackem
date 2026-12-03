@@ -29,7 +29,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettingsState = {
   ttsVoice: 'xiaoxiao',
   ttsPiperModel: '',
   ttsGptSovitsModel: '',
-  ttsEnabled: false,
+  ttsEnabled: true,
   ttsVolume: 80,
   voiceMode: 'vad',
   interruptThreshold: 500,

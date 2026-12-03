@@ -246,7 +246,9 @@ export class VoiceManager {
    * Called after LLM response completes.
    */
   async speak(text: string, emotionLabel: string): Promise<void> {
-    if (!TTS_BROADCAST_ENABLED || !this.config.enabled || !this.config.ttsEnabled) return
+    // TTS playback does not need the mic pipeline; gate on the TTS flag only so
+    // replies are still spoken when voice input is disabled.
+    if (!TTS_BROADCAST_ENABLED || !this.config.ttsEnabled) return
     const spoken = prepareTextForTts(text)
     if (!spoken) return
 
@@ -451,8 +453,7 @@ export async function speakAssistantReplyIfVoiceActive(args: {
   personalityPresetId?: string
 }): Promise<void> {
   const cfg = voiceManager.runtimeConfig
-  if (!TTS_BROADCAST_ENABLED || !cfg.enabled || !cfg.ttsEnabled) return
-  if (voiceManager.currentMode === 'off' && !voiceManager.isTheaterSession) return
+  if (!TTS_BROADCAST_ENABLED || !cfg.ttsEnabled) return
   if (args.personalityPresetId) {
     voiceManager.applySettings({ personalityPresetId: args.personalityPresetId })
   }
